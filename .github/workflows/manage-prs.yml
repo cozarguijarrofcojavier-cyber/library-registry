@@ -69,9 +69,9 @@ jobs:
       - name: Set configuration outputs
         id: configuration
         run: |
-          echo "::set-output name=artifact::diff"
-          echo "::set-output name=path::${{ runner.temp }}"
-          echo "::set-output name=filename::${{ env.DIFF_IDENTIFIER }}"
+          echo "artifact=diff" >> "$GITHUB_OUTPUT"
+          echo "path=${{ runner.temp }}" >> "$GITHUB_OUTPUT"
+          echo "filename=${{ env.DIFF_IDENTIFIER }}" >> "$GITHUB_OUTPUT"
 
       - name: Comment on comment trigger to provide feedback
         if: github.event_name == 'issue_comment'
@@ -111,7 +111,7 @@ jobs:
 
       - name: Get head SHA of diff
         id: head
-        run: echo "::set-output name=head::$(jq -c .head.sha "${{ steps.configuration.outputs.path }}/${{ env.JSON_IDENTIFIER }}")"
+        run: echo "head=$(jq -c .head.sha "${{ steps.configuration.outputs.path }}/${{ env.JSON_IDENTIFIER }}")" >> "$GITHUB_OUTPUT"
 
       - name: Upload diff file to workflow artifact
         uses: actions/upload-artifact@v6
@@ -171,13 +171,13 @@ jobs:
           )"
           # Due to limitations of the GitHub Actions workflow system, dedicated outputs must be created for use in
           # certain workflow fields.
-          echo "::set-output name=conclusion::$(echo "$REQUEST" | jq -r -c '.conclusion')"
-          echo "::set-output name=type::$(echo "$REQUEST" | jq -r -c '.type')"
-          echo "::set-output name=error::$(echo "$REQUEST" | jq -r -c '.error')"
-          echo "::set-output name=arduinoLintLibraryManagerSetting::$(echo "$REQUEST" | jq -r -c '.arduinoLintLibraryManagerSetting')"
-          echo "::set-output name=submissions::$(echo "$REQUEST" | jq -c '.submissions')"
-          echo "::set-output name=index-entry::$(echo "$REQUEST" | jq -r -c '.indexEntry')"
-          echo "::set-output name=indexer-logs-urls::$(echo "$REQUEST" | jq -r -c '.indexerLogsURLs')"
+          echo "conclusion=$(echo "$REQUEST" | jq -r -c '.conclusion')" >> "$GITHUB_OUTPUT"
+          echo "type=$(echo "$REQUEST" | jq -r -c '.type')" >> "$GITHUB_OUTPUT"
+          echo "error=$(echo "$REQUEST" | jq -r -c '.error')" >> "$GITHUB_OUTPUT"
+          echo "arduinoLintLibraryManagerSetting=$(echo "$REQUEST" | jq -r -c '.arduinoLintLibraryManagerSetting')" >> "$GITHUB_OUTPUT"
+          echo "submissions=$(echo "$REQUEST" | jq -c '.submissions')" >> "$GITHUB_OUTPUT"
+          echo "index-entry=$(echo "$REQUEST" | jq -r -c '.indexEntry')" >> "$GITHUB_OUTPUT"
+          echo "indexer-logs-urls=$(echo "$REQUEST" | jq -r -c '.indexerLogsURLs')" >> "$GITHUB_OUTPUT"
 
   label:
     needs:
@@ -385,14 +385,16 @@ jobs:
         id: read-lint-report
         if: env.PASS == 'true'
         run: |
-          echo "::set-output name=json-report::$(jq -c . "${{ env.JSON_REPORT_PATH }}")"
+          echo "json-report=$(jq -c . "${{ env.JSON_REPORT_PATH }}")" >> "$GITHUB_OUTPUT"
 
-          # In order to use the text format report as a step output, it's necessary to do some character replacements.
-          TEXT_REPORT=$(cat "${{ env.TEXT_REPORT_PATH }}")
-          TEXT_REPORT="${TEXT_REPORT//'%'/'%25'}"
-          TEXT_REPORT="${TEXT_REPORT//$'\n'/'%0A'}"
-          TEXT_REPORT="${TEXT_REPORT//$'\r'/'%0D'}"
-          echo "::set-output name=text-report::$TEXT_REPORT"
+          # The text format report is multiline, so a randomly generated heredoc delimiter is used to pass it as a
+          # step output.
+          EOF_DELIMITER="$(openssl rand -hex 16)"
+          {
+            echo "text-report<<$EOF_DELIMITER"
+            cat "${{ env.TEXT_REPORT_PATH }}"
+            echo "$EOF_DELIMITER"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Comment on Arduino Lint warning
         if: >
