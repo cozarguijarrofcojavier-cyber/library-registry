@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Spell check
-        uses: codespell-project/actions-codespell@master
+        uses: codespell-project/actions-codespell@v2.2
         with:
           # In the event of false positive, add the problematic word, in all lowercase, to a comma-separated list here:
           ignore_words_list: ""
